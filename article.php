@@ -17,7 +17,7 @@ if (!$slug) {
 $articleModel = new Article();
 $article = $articleModel->getBySlug($slug);
 
-if (!$article) {
+if (!$article || ($article['status'] !== 'published' && !(new Auth())->isLoggedIn())) {
     http_response_code(404);
     $pageTitle = 'Contenu non trouvé';
     ob_start();
@@ -168,14 +168,14 @@ ob_start();
 <?php if ($article['main_points']): ?>
 <div class="article-section">
     <h2><?= $isPrompt ? 'Cas d\'usage' : 'Points principaux' ?></h2>
-    <?= $article['main_points'] ?>
+    <?= filterBasicHtml($article['main_points']) ?>
 </div>
 <?php endif; ?>
 
 <?php if ($article['analysis']): ?>
 <div class="analysis-box">
     <h3><?= $isPrompt ? 'Analyse du prompt' : 'Analyse' ?></h3>
-    <?= $article['analysis'] ?>
+    <?= filterBasicHtml($article['analysis']) ?>
 </div>
 <?php endif; ?>
 
@@ -198,7 +198,7 @@ ob_start();
 <script>
 function confirmDelete(id) {
     if (confirm('Êtes-vous sûr de vouloir supprimer ce <?= $typeLabel ?> ?')) {
-        fetch('<?= url('api/index.php?action=articles') ?>' + '/' + id, { method: 'DELETE' })
+        fetch('<?= url('api/index.php?action=articles') ?>' + '/' + id, { method: 'DELETE', headers: { 'X-CSRF-Token': '<?= csrf_token() ?>' } })
             .then(response => response.json())
             .then(data => {
                 if (data.success) {

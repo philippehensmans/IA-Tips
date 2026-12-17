@@ -4,12 +4,12 @@
  */
 require_once __DIR__ . '/config.php';
 
-$status = $_GET['status'] ?? null;
-$type = $_GET['type'] ?? null;
-$favorites = $_GET['favorites'] ?? null;
-
 $auth = new Auth();
 $isAdmin = $auth->isAdmin();
+// Visiteurs anonymes : uniquement les contenus publiés
+$status = $auth->isLoggedIn() ? ($_GET['status'] ?? null) : 'published';
+$type = $_GET['type'] ?? null;
+$favorites = $_GET['favorites'] ?? null;
 
 $typeLabel = $type === 'prompt' ? 'Prompts' : ($type === 'article' ? 'Articles' : 'Tous les contenus');
 $pageTitle = ($favorites ? 'Favoris - ' : '') . $typeLabel . ($status === 'draft' ? ' - Brouillons' : '') . ' - ' . SITE_NAME;
@@ -17,6 +17,9 @@ $pageTitle = ($favorites ? 'Favoris - ' : '') . $typeLabel . ($status === 'draft
 $articleModel = new Article();
 if ($favorites) {
     $articles = $articleModel->getFavorites(50, 0, $type);
+    if (!$auth->isLoggedIn()) {
+        $articles = array_values(array_filter($articles, function ($a) { return $a['status'] === 'published'; }));
+    }
 } else {
     $articles = $articleModel->getAll($status, 50, 0, $type);
 }

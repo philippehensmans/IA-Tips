@@ -5,6 +5,14 @@
 class Auth {
     private $db;
 
+    /** Nombre d'échecs avant blocage temporaire de l'IP */
+    private const MAX_ATTEMPTS = 5;
+    /** Durée du blocage en secondes */
+    private const LOCK_SECONDS = 900;
+
+    /** Message d'erreur de la dernière tentative de connexion */
+    public $loginError = '';
+
     public function __construct() {
         $this->db = Database::getInstance()->getPdo();
 
@@ -18,17 +26,41 @@ class Auth {
      * Tenter une connexion
      */
     public function login(string $username, string $password): bool {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+        $attempts = $this->getAttempts($ip);
+
+        if ((int)$attempts['locked_until'] > time()) {
+            $this->loginError = 'Trop de tentatives échouées. Réessayez dans quelques minutes.';
+            return false;
+        }
+
         $stmt = $this->db->prepare("SELECT * FROM users WHERE username = ? OR email = ?");
         $stmt->execute([$username, $username]);
         $user = $stmt->fetch();
 
         if (!$user || !password_verify($password, $user['password_hash'])) {
+            $failures = (int)$attempts['failures'] + 1;
+            $lockedUntil = 0;
+            if ($failures >= self::MAX_ATTEMPTS) {
+                $lockedUntil = time() + self::LOCK_SECONDS;
+                $failures = 0;
+            }
+            $this->db->prepare("INSERT INTO login_attempts (ip, failures, locked_until) VALUES (?, ?, ?)
+                ON CONFLICT(ip) DO UPDATE SET failures = excluded.failures, locked_until = excluded.locked_until")
+                ->execute([$ip, $failures, $lockedUntil]);
+            $this->loginError = 'Identifiants incorrects.';
             return false;
         }
+
+        // Connexion réussie : effacer les échecs de cette IP
+        $this->db->prepare("DELETE FROM login_attempts WHERE ip = ?")->execute([$ip]);
 
         // Mettre à jour la date de dernière connexion
         $this->db->prepare("UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = ?")
             ->execute([$user['id']]);
+
+        // Nouvel identifiant de session (protection contre la fixation de session)
+        session_regenerate_id(true);
 
         // Stocker l'utilisateur en session
         $_SESSION['user_id'] = $user['id'];
@@ -36,6 +68,15 @@ class Auth {
         $_SESSION['role'] = $user['role'];
 
         return true;
+    }
+
+    /**
+     * État des tentatives de connexion pour une IP
+     */
+    private function getAttempts(string $ip): array {
+        $stmt = $this->db->prepare("SELECT failures, locked_until FROM login_attempts WHERE ip = ?");
+        $stmt->execute([$ip]);
+        return $stmt->fetch() ?: ['failures' => 0, 'locked_until' => 0];
     }
 
     /**

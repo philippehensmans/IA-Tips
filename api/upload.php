@@ -31,6 +31,13 @@ try {
         exit;
     }
 
+    // Protection CSRF (jeton envoyé par l'éditeur TinyMCE dans l'en-tête X-CSRF-Token)
+    if (!csrf_is_valid($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($_POST['csrf_token'] ?? null))) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Jeton de sécurité invalide']);
+        exit;
+    }
+
     // Vérifier si un fichier a été envoyé
     if (empty($_FILES['file'])) {
         http_response_code(400);

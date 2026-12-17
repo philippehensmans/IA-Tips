@@ -185,6 +185,7 @@ function initTinyMCE() {
                 var uploadUrl = window.APP_CONFIG ? window.APP_CONFIG.uploadUrl : '/api/upload.php';
                 xhr.open('POST', uploadUrl);
                 xhr.withCredentials = true;
+                xhr.setRequestHeader('X-CSRF-Token', window.APP_CONFIG ? window.APP_CONFIG.csrfToken : '');
 
                 xhr.upload.onprogress = function(e) {
                     progress(e.loaded / e.total * 100);
@@ -463,7 +464,7 @@ function requestAIAnswer() {
 
     fetch(apiUrl + 'suggest-ai', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.APP_CONFIG.csrfToken },
         body: JSON.stringify({ query: query })
     })
     .then(function(response) { return response.json(); })
@@ -613,10 +614,12 @@ document.addEventListener('DOMContentLoaded', function() {
  * Fonction utilitaire pour les appels API
  */
 async function apiCall(endpoint, method = 'GET', data = null) {
+    const apiUrl = window.APP_CONFIG ? window.APP_CONFIG.apiUrl : '/api/index.php?action=';
     const options = {
         method: method,
         headers: {
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': window.APP_CONFIG ? window.APP_CONFIG.csrfToken : ''
         }
     };
 
@@ -624,7 +627,7 @@ async function apiCall(endpoint, method = 'GET', data = null) {
         options.body = JSON.stringify(data);
     }
 
-    const response = await fetch('/api/' + endpoint, options);
+    const response = await fetch(apiUrl + endpoint, options);
     return response.json();
 }
 
@@ -659,7 +662,7 @@ function toggleFavorite(articleId, btn) {
     var apiUrl = window.APP_CONFIG ? window.APP_CONFIG.apiUrl : '/api/index.php?action=';
     fetch(apiUrl + 'articles/' + articleId + '/favorite', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' }
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': window.APP_CONFIG.csrfToken }
     })
     .then(function(response) { return response.json(); })
     .then(function(data) {

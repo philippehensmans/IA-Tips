@@ -4,18 +4,13 @@
  * Gestion des articles/prompts et analyse via Claude
  */
 
-// Forcer l'affichage des erreurs pour le débogage
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
-
 require_once __DIR__ . '/../config.php';
 
 // Headers CORS et JSON
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-API-Key');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-API-Key, X-CSRF-Token');
 
 // Gérer les requêtes OPTIONS (preflight)
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -90,10 +85,38 @@ function handleRequest(string $method, array $segments, array $input): array {
  */
 function handleArticles(string $method, ?string $id, array $input, array $segments = []): array {
     $article = new Article();
+    $auth = new Auth();
+    $isLoggedIn = $auth->isLoggedIn();
 
     // Gérer /articles/{id}/favorite
     $action = $segments[2] ?? null;
-    if ($id && $action === 'favorite' && $method === 'POST') {
+    $isFavoriteAction = ($id && $action === 'favorite' && $method === 'POST');
+
+    // Les écritures exigent une session valide et un jeton CSRF
+    if ($method !== 'GET') {
+        if (!$isLoggedIn) {
+            http_response_code(401);
+            return ['error' => true, 'message' => 'Authentification requise'];
+        }
+        if (!csrf_is_valid($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+            http_response_code(403);
+            return ['error' => true, 'message' => 'Jeton de sécurité invalide'];
+        }
+        if ($isFavoriteAction) {
+            $allowed = true;
+        } elseif ($method === 'POST') {
+            $allowed = $auth->canEncode();
+        } else {
+            // PUT / DELETE : éditeur ou administrateur
+            $allowed = $auth->isEditor();
+        }
+        if (!$allowed) {
+            http_response_code(403);
+            return ['error' => true, 'message' => 'Droits insuffisants'];
+        }
+    }
+
+    if ($isFavoriteAction) {
         $isFavorite = $article->toggleFavorite((int)$id);
         return ['success' => true, 'is_favorite' => $isFavorite];
     }
@@ -102,7 +125,8 @@ function handleArticles(string $method, ?string $id, array $input, array $segmen
         case 'GET':
             if ($id) {
                 $result = is_numeric($id) ? $article->getById((int)$id) : $article->getBySlug($id);
-                if (!$result) {
+                // Les brouillons ne sont visibles que par les utilisateurs connectés
+                if (!$result || (!$isLoggedIn && $result['status'] !== 'published')) {
                     http_response_code(404);
                     return ['error' => true, 'message' => 'Contenu non trouvé'];
                 }
@@ -120,6 +144,13 @@ function handleArticles(string $method, ?string $id, array $input, array $segmen
                 $results = $article->getFavorites(50, 0, $type);
             } else {
                 $results = $article->getAll($status, 50, 0, $type);
+            }
+
+            // Visiteurs anonymes : publiés uniquement
+            if (!$isLoggedIn) {
+                $results = array_values(array_filter($results, function ($r) {
+                    return ($r['status'] ?? '') === 'published';
+                }));
             }
 
             return ['success' => true, 'data' => $results];
@@ -279,6 +310,10 @@ function handleSuggestAI(string $method): array {
         http_response_code(403);
         return ['error' => true, 'message' => 'Accès réservé aux administrateurs'];
     }
+    if (!csrf_is_valid($_SERVER['HTTP_X_CSRF_TOKEN'] ?? null)) {
+        http_response_code(403);
+        return ['error' => true, 'message' => 'Jeton de sécurité invalide'];
+    }
 
     $input = json_decode(file_get_contents('php://input'), true) ?? [];
     $query = trim($input['query'] ?? '');
@@ -340,9 +375,14 @@ function handleAnalyze(string $method, array $input): array {
         return ['error' => true, 'message' => 'Méthode non autorisée'];
     }
 
-    // Vérifier la clé API (pour l'extension)
-    $apiKey = $_SERVER['HTTP_X_API_KEY'] ?? '';
-    if ($apiKey !== API_SECRET_KEY && API_SECRET_KEY !== 'change_this_secret_key_in_production') {
+    // Vérifier la clé API (pour l'extension). Sans clé configurée, l'endpoint reste fermé.
+    $expectedKey = (string)API_SECRET_KEY;
+    if ($expectedKey === '') {
+        http_response_code(503);
+        return ['error' => true, 'message' => 'API d\'analyse non configurée (API_SECRET_KEY)'];
+    }
+    $apiKey = (string)($_SERVER['HTTP_X_API_KEY'] ?? '');
+    if ($apiKey === '' || !hash_equals($expectedKey, $apiKey)) {
         http_response_code(401);
         return ['error' => true, 'message' => 'Clé API invalide'];
     }

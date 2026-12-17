@@ -33,9 +33,9 @@ L'application dispose de trois niveaux de rôles :
 
 1. Copier `config.local.php.example` vers `config.local.php`
 2. Configurer la clé API Claude et les autres paramètres dans `config.local.php`
-3. L'application crée automatiquement la base SQLite et un compte admin par défaut :
+3. L'application crée automatiquement la base SQLite et un compte admin initial :
    - Utilisateur : `admin`
-   - Mot de passe : `admin123` (a changer immédiatement)
+   - Mot de passe : **aléatoire**, écrit une seule fois dans le journal d'erreurs PHP du serveur (`error_log`) au premier lancement. Changez-le immédiatement depuis le profil.
 
 ## Stack technique
 

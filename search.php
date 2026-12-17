@@ -11,6 +11,10 @@ $results = [];
 if ($query) {
     $articleModel = new Article();
     $results = $articleModel->search($query);
+    // Visiteurs anonymes : uniquement les contenus publiés
+    if (!(new Auth())->isLoggedIn()) {
+        $results = array_values(array_filter($results, function ($r) { return $r['status'] === 'published'; }));
+    }
 }
 
 ob_start();

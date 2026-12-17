@@ -13,6 +13,7 @@ $alert = null;
 
 // Traitement des actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require_post();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'create') {
@@ -129,6 +130,7 @@ ob_start();
                     <td style="padding: 10px;">
                         <?php if ($user['id'] !== $_SESSION['user_id']): ?>
                             <form method="post" style="display: inline; margin-right: 5px;">
+                            <?= csrf_field() ?>
                                 <input type="hidden" name="action" value="change_role">
                                 <input type="hidden" name="user_id" value="<?= $user['id'] ?>">
                                 <select name="new_role" style="padding: 3px; font-size: 12px;" onchange="this.form.submit()">
@@ -139,6 +141,7 @@ ob_start();
                                 </select>
                             </form>
                             <form method="post" style="display: inline;" onsubmit="return confirm('Supprimer cet utilisateur ?');">
+                            <?= csrf_field() ?>
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="user_id" value="<?= $user['id'] ?>">
                                 <button type="submit" class="btn btn-danger" style="padding: 4px 8px; font-size: 12px;">Supprimer</button>
@@ -158,6 +161,7 @@ ob_start();
 
     <div class="editor-container" style="max-width: 500px;">
         <form method="post" action="">
+        <?= csrf_field() ?>
             <input type="hidden" name="action" value="create">
 
             <div class="form-group">
