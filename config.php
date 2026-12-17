@@ -15,7 +15,7 @@ if (file_exists($configLocalPath)) {
 
 // Mode debug (à désactiver en production)
 if (!defined('DEBUG_MODE')) {
-    define('DEBUG_MODE', true);
+    define('DEBUG_MODE', false);
 }
 
 // Configuration de la base de données SQLite
@@ -47,7 +47,8 @@ if (!defined('SITE_URL')) {
 
 // Configuration de sécurité
 if (!defined('API_SECRET_KEY')) {
-    define('API_SECRET_KEY', getenv('API_SECRET_KEY') ?: 'change_this_secret_key_in_production');
+    // Vide = API d'analyse désactivée (aucune valeur par défaut connue)
+    define('API_SECRET_KEY', getenv('API_SECRET_KEY') ?: '');
 }
 
 // Configuration Bluesky (AT Protocol)
@@ -82,6 +83,27 @@ function url(string $path = ''): string {
 
 // Fuseau horaire
 date_default_timezone_set('Europe/Brussels');
+
+// En-têtes de sécurité (envoyés avant toute sortie)
+if (!headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+}
+
+// Session : cookie HttpOnly, SameSite, Secure en HTTPS, démarrée avant toute sortie
+if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}
 
 // Gestion des erreurs
 if (DEBUG_MODE) {

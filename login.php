@@ -14,25 +14,22 @@ if ($auth->isLoggedIn()) {
 
 $pageTitle = 'Connexion - ' . SITE_NAME;
 $alert = null;
-$returnUrl = $_GET['return'] ?? url();
+$returnUrl = safe_redirect_url($_GET['return'] ?? null);
 
 // Traitement du formulaire
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require_post();
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
 
     if (empty($username) || empty($password)) {
         $alert = ['type' => 'error', 'message' => 'Veuillez remplir tous les champs.'];
     } elseif ($auth->login($username, $password)) {
-        $returnUrl = $_POST['return'] ?? url();
-        // Sécurité: vérifier que l'URL de retour est locale
-        if (!str_starts_with($returnUrl, '/')) {
-            $returnUrl = url();
-        }
-        header('Location: ' . $returnUrl);
+        // Sécurité: URL de retour strictement locale
+        header('Location: ' . safe_redirect_url($_POST['return'] ?? null));
         exit;
     } else {
-        $alert = ['type' => 'error', 'message' => 'Identifiants incorrects.'];
+        $alert = ['type' => 'error', 'message' => $auth->loginError ?: 'Identifiants incorrects.'];
     }
 }
 
@@ -51,6 +48,7 @@ ob_start();
     <?php endif; ?>
 
     <form method="post" action="">
+        <?= csrf_field() ?>
         <input type="hidden" name="return" value="<?= htmlspecialchars($returnUrl) ?>">
 
         <div class="form-group">

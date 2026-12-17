@@ -27,6 +27,7 @@ $alert = null;
 
 // Traitement du formulaire
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require_post();
     $title = trim($_POST['title'] ?? '');
     $content = $_POST['content'] ?? '';
 
@@ -59,6 +60,7 @@ ob_start();
 
 <div class="editor-container">
     <form method="post" action="">
+    <?= csrf_field() ?>
         <div class="form-group">
             <label for="title">Titre de la page</label>
             <input type="text" id="title" name="title" required value="<?= htmlspecialchars($page['title']) ?>">

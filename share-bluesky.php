@@ -42,6 +42,7 @@ $postUrl = '';
 
 // Traitement du formulaire
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require_post();
     $text = $_POST['text'] ?? $defaultText;
 
     // Vérifier la longueur (300 caractères max pour Bluesky, mais l'URL est dans l'embed)
@@ -91,6 +92,7 @@ ob_start();
 <?php endif; ?>
 
 <form method="post" class="wiki-form">
+<?= csrf_field() ?>
     <div class="form-group">
         <label for="text">Texte du post (max 300 caractères)</label>
         <textarea name="text" id="text" rows="8" maxlength="300" required><?= htmlspecialchars($_POST['text'] ?? $defaultText) ?></textarea>

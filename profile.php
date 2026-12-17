@@ -13,6 +13,7 @@ $alert = null;
 
 // Traitement du formulaire
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require_post();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'update_profile') {
@@ -95,6 +96,7 @@ ob_start();
 
     <div class="editor-container" style="max-width: 500px;">
         <form method="post" action="">
+        <?= csrf_field() ?>
             <input type="hidden" name="action" value="update_profile">
 
             <div class="form-group">
@@ -142,6 +144,7 @@ ob_start();
 
     <div class="editor-container" style="max-width: 500px;">
         <form method="post" action="">
+        <?= csrf_field() ?>
             <input type="hidden" name="action" value="change_password">
 
             <div class="form-group">

@@ -27,6 +27,7 @@ $alert = null;
 
 // Traitement du formulaire
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require_post();
     $title = trim($_POST['title'] ?? '');
     $summary = trim($_POST['summary'] ?? '');
     $mainPoints = trim($_POST['main_points'] ?? '');
@@ -92,6 +93,7 @@ ob_start();
 
 <div class="editor-container">
     <form method="post" action="">
+    <?= csrf_field() ?>
         <input type="hidden" name="type" value="<?= htmlspecialchars($type) ?>">
 
         <div class="form-group">

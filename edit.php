@@ -36,6 +36,7 @@ $alert = null;
 
 // Traitement du formulaire
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require_post();
     $title = trim($_POST['title'] ?? '');
     $summary = trim($_POST['summary'] ?? '');
     $mainPoints = trim($_POST['main_points'] ?? '');
@@ -82,6 +83,7 @@ ob_start();
 
 <div class="editor-container">
     <form method="post" action="">
+    <?= csrf_field() ?>
         <div class="form-group">
             <label for="title">Titre *</label>
             <input type="text" id="title" name="title" required value="<?= htmlspecialchars($article['title']) ?>">
@@ -152,7 +154,7 @@ ob_start();
 <script>
 function confirmDelete() {
     if (confirm('Êtes-vous sûr de vouloir supprimer ce <?= $typeLabel ?> ?')) {
-        fetch('<?= url('api/index.php?action=articles') ?>/<?= $id ?>', { method: 'DELETE' })
+        fetch('<?= url('api/index.php?action=articles') ?>/<?= $id ?>', { method: 'DELETE', headers: { 'X-CSRF-Token': '<?= csrf_token() ?>' } })
             .then(response => response.json())
             .then(data => {
                 if (data.success) {

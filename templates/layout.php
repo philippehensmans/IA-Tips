@@ -13,7 +13,8 @@
         window.APP_CONFIG = {
             basePath: '<?= BASE_PATH ?>',
             uploadUrl: '<?= url('api/upload.php') ?>',
-            apiUrl: '<?= url('api/index.php?action=') ?>'
+            apiUrl: '<?= url('api/index.php?action=') ?>',
+            csrfToken: '<?= csrf_token() ?>'
         };
     </script>
 </head>

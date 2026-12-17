@@ -15,6 +15,7 @@ $alert = null;
 
 // Traitement des actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require_post();
     $action = $_POST['action'] ?? '';
 
     if ($action === 'add') {
@@ -77,6 +78,7 @@ ob_start();
 <div class="add-category-form">
     <h3>Ajouter une catégorie</h3>
     <form method="post" action="">
+    <?= csrf_field() ?>
         <input type="hidden" name="action" value="add">
         <div class="form-row">
             <div class="form-group">
@@ -118,6 +120,7 @@ ob_start();
                 <div class="category-actions" id="cat-actions-<?= $cat['id'] ?>">
                     <button class="btn" onclick="editCategory(<?= $cat['id'] ?>, '<?= htmlspecialchars(addslashes($cat['name']), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($cat['description'] ?? ''), ENT_QUOTES) ?>', '<?= $cat['type'] ?>')">Modifier</button>
                     <form method="post" style="display:inline" onsubmit="return confirm('Supprimer cette catégorie ?')">
+                    <?= csrf_field() ?>
                         <input type="hidden" name="action" value="delete">
                         <input type="hidden" name="id" value="<?= $cat['id'] ?>">
                         <button type="submit" class="btn btn-danger">Supprimer</button>
@@ -145,6 +148,7 @@ ob_start();
                 <div class="category-actions" id="cat-actions-<?= $cat['id'] ?>">
                     <button class="btn" onclick="editCategory(<?= $cat['id'] ?>, '<?= htmlspecialchars(addslashes($cat['name']), ENT_QUOTES) ?>', '<?= htmlspecialchars(addslashes($cat['description'] ?? ''), ENT_QUOTES) ?>', '<?= $cat['type'] ?>')">Modifier</button>
                     <form method="post" style="display:inline" onsubmit="return confirm('Supprimer cette catégorie ?')">
+                    <?= csrf_field() ?>
                         <input type="hidden" name="action" value="delete">
                         <input type="hidden" name="id" value="<?= $cat['id'] ?>">
                         <button type="submit" class="btn btn-danger">Supprimer</button>
@@ -161,11 +165,13 @@ function editCategory(id, name, description, type) {
     var display = document.getElementById('cat-display-' + id);
     var actions = document.getElementById('cat-actions-' + id);
 
+    var esc = function (s) { return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); };
     display.innerHTML = '<form method="post" class="edit-category-form">' +
+        '<input type="hidden" name="csrf_token" value="' + esc(window.APP_CONFIG.csrfToken) + '">' +
         '<input type="hidden" name="action" value="edit">' +
-        '<input type="hidden" name="id" value="' + id + '">' +
-        '<input type="text" name="name" value="' + name.replace(/"/g, '&quot;') + '" required>' +
-        '<input type="text" name="description" value="' + description.replace(/"/g, '&quot;') + '" placeholder="Description...">' +
+        '<input type="hidden" name="id" value="' + esc(id) + '">' +
+        '<input type="text" name="name" value="' + esc(name) + '" required>' +
+        '<input type="text" name="description" value="' + esc(description) + '" placeholder="Description...">' +
         '<select name="type">' +
             '<option value="article"' + (type === 'article' ? ' selected' : '') + '>Article</option>' +
             '<option value="prompt"' + (type === 'prompt' ? ' selected' : '') + '>Prompt</option>' +

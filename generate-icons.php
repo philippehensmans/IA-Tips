@@ -4,6 +4,12 @@
  * Exécutez: php generate-icons.php
  */
 
+// Outil en ligne de commande uniquement : jamais accessible depuis le web
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('Accès refusé');
+}
+
 $sizes = [16, 48, 128];
 $outputDir = __DIR__ . '/chrome-extension/icons/';
 

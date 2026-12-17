@@ -3,11 +3,6 @@
  * IA-Tips - Importer et analyser du contenu (article ou prompt)
  */
 
-// Forcer l'affichage des erreurs (utile sur serveurs partagés)
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
-
 // Gestionnaire d'erreurs personnalisé (ignore les warnings de constantes redéfinies)
 set_error_handler(function($severity, $message, $file, $line) {
     // Ignorer les avertissements de constantes déjà définies
@@ -35,6 +30,7 @@ try {
 
     // Traitement du formulaire
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        csrf_require_post();
         $content = trim($_POST['content'] ?? '');
         $sourceUrl = trim($_POST['source_url'] ?? '');
         $type = $_POST['type'] ?? 'article';
@@ -131,6 +127,7 @@ ob_start();
 
 <div class="editor-container">
     <form method="post" action="" enctype="multipart/form-data">
+    <?= csrf_field() ?>
         <div class="form-group">
             <label for="type">Type de contenu *</label>
             <div class="type-selector">
