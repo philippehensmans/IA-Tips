@@ -262,11 +262,21 @@ ANALYSIS_TEXT;
 
         $result = json_decode($response, true);
 
-        if (!isset($result['content'][0]['text'])) {
+        if (!is_array($result) || empty($result['content']) || !is_array($result['content'])) {
+            error_log('IA-Tips API: réponse sans contenu (HTTP ' . $httpCode . '): ' . substr((string) $response, 0, 1000));
             return ['error' => 'Réponse API invalide'];
         }
 
-        return ['text' => $result['content'][0]['text']];
+        // Chercher le bloc de type "text" quel que soit son rang
+        // (la réponse peut commencer par un bloc "thinking" ou autre)
+        foreach ($result['content'] as $block) {
+            if (is_array($block) && ($block['type'] ?? '') === 'text' && isset($block['text'])) {
+                return ['text' => $block['text']];
+            }
+        }
+
+        error_log('IA-Tips API: aucun bloc texte (stop_reason: ' . ($result['stop_reason'] ?? 'inconnu') . '): ' . substr((string) $response, 0, 1000));
+        return ['error' => 'Réponse API invalide (aucun bloc texte, stop_reason: ' . ($result['stop_reason'] ?? 'inconnu') . ')'];
     }
 
     /**
