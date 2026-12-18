@@ -122,7 +122,7 @@ SYNTH_TEXT;
         $text = preg_replace('/^```json\s*/', '', $text);
         $text = preg_replace('/\s*```$/', '', $text);
 
-        $data = json_decode($text, true);
+        $data = $this->decodeJson($text);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
             return ['error' => 'Erreur de parsing JSON: ' . json_last_error_msg()];
@@ -219,6 +219,57 @@ ANALYSIS_TEXT;
     }
 
     /**
+     * Décoder le JSON renvoyé par Claude.
+     * Claude insère parfois des sauts de ligne ou tabulations bruts dans les chaînes,
+     * ce que json_decode refuse ("Control character error"). Dans ce cas, on échappe
+     * ces caractères à l'intérieur des chaînes et on réessaie.
+     */
+    private function decodeJson(string $text) {
+        $data = json_decode($text, true);
+        if (json_last_error() === JSON_ERROR_NONE) {
+            return $data;
+        }
+
+        $fixed = '';
+        $inString = false;
+        $escaped = false;
+        $len = strlen($text);
+        for ($i = 0; $i < $len; $i++) {
+            $c = $text[$i];
+            if ($inString) {
+                if ($escaped) {
+                    $escaped = false;
+                    $fixed .= $c;
+                } elseif ($c === '\\') {
+                    $escaped = true;
+                    $fixed .= $c;
+                } elseif ($c === '"') {
+                    $inString = false;
+                    $fixed .= $c;
+                } elseif ($c === "\n") {
+                    $fixed .= '\\n';
+                } elseif ($c === "\r") {
+                    $fixed .= '\\r';
+                } elseif ($c === "\t") {
+                    $fixed .= '\\t';
+                } elseif (ord($c) < 0x20) {
+                    $fixed .= sprintf('\\u%04x', ord($c));
+                } else {
+                    $fixed .= $c;
+                }
+            } else {
+                if ($c === '"') {
+                    $inString = true;
+                }
+                $fixed .= $c;
+            }
+        }
+
+        // Si la réparation échoue, json_last_error() reste disponible pour le message d'erreur
+        return json_decode($fixed, true);
+    }
+
+    /**
      * Appeler l'API Claude
      */
     private function callApi(string $prompt): array {
@@ -293,7 +344,7 @@ ANALYSIS_TEXT;
         $text = preg_replace('/^```json\s*/', '', $text);
         $text = preg_replace('/\s*```$/', '', $text);
 
-        $data = json_decode($text, true);
+        $data = $this->decodeJson($text);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
             return ['error' => 'Erreur de parsing JSON: ' . json_last_error_msg(), 'raw' => $text];
@@ -338,7 +389,7 @@ ANALYSIS_TEXT;
         $text = preg_replace('/^```json\s*/', '', $text);
         $text = preg_replace('/\s*```$/', '', $text);
 
-        $data = json_decode($text, true);
+        $data = $this->decodeJson($text);
 
         if (json_last_error() !== JSON_ERROR_NONE) {
             return ['error' => 'Erreur de parsing JSON: ' . json_last_error_msg(), 'raw' => $text];
